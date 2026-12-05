@@ -1,0 +1,19 @@
+/* Размеры для телефона и Telegram WebView. */
+body { font-size: 16px; }
+.shell { max-width: 620px; padding: 22px 18px calc(42px + env(safe-area-inset-bottom)); }
+.brand-copy strong { font-size: 18px; }
+.brand-copy span { font-size: 13px; }
+.hero { min-height: 205px; }
+.hero h1 { font-size: clamp(30px, 8vw, 40px); max-width: 250px; }
+.hero p { font-size: 15px; max-width: 210px; }
+.section-head h2 { font-size: 22px; }
+.section-caption { font-size: 14px; }
+.app-card { padding: 19px; }
+.app-card h3 { font-size: 18px; }
+.app-card p { font-size: 14px; }
+.downloads a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; padding: 10px 13px; }
+.support h2 { font-size: 18px; }
+.support p { font-size: 14px; }
+.support .button { font-size: 15px; min-height: 48px; }
+footer { font-size: 12px; }
+@media (max-width: 370px) { .orbit { right: -54px; } .hero h1 { max-width: 190px; } }
