@@ -42,6 +42,9 @@ for (const [app, platforms] of Object.entries(downloads)) {
 }
 
 const supportLink = document.getElementById('support-link');
+document.getElementById('support-title').textContent = 'Нужна помощь?';
+document.querySelector('.support p').textContent = 'Напиши нам в чат Telegram. Ответ придёт туда же.';
+supportLink.textContent = 'Написать в поддержку в Telegram';
 supportLink.href = 'https://t.me/AtoomVPNbot?start=support';
 supportLink.removeAttribute('aria-disabled');
 supportLink.addEventListener('click', event => {
