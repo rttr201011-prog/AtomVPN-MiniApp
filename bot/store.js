@@ -5,7 +5,7 @@ import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createHash } from
 
 const schema = [
   `CREATE TABLE IF NOT EXISTS accounts (
-    id TEXT PRIMARY KEY, telegram_id TEXT UNIQUE, email TEXT UNIQUE,
+    id TEXT PRIMARY KEY, legacy_account_id TEXT, telegram_id TEXT UNIQUE, email TEXT UNIQUE,
     login TEXT, password_hash TEXT, role TEXT NOT NULL DEFAULT 'user',
     plan TEXT NOT NULL DEFAULT 'Старт', next_payment_at TEXT,
     balance_rub INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -36,7 +36,8 @@ export function verifyPassword(password, stored) {
 
 const tokenHash = token => createHash('sha256').update(token).digest('hex');
 const publicAccount = row => row && ({
-  id: row.id, telegramId: row.telegram_id, email: row.email, login: row.login,
+  id: row.id, accountId: row.legacy_account_id || row.id,
+  telegramId: row.telegram_id, email: row.email, login: row.login,
   role: row.role, plan: row.plan, nextPaymentAt: row.next_payment_at,
   balanceRub: row.balance_rub
 });

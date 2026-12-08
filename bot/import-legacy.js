@@ -25,7 +25,7 @@ const report = { total: records.length, imported: 0, skipped: 0, conflicts: [] }
 const selectLog = db.prepare('SELECT 1 FROM migration_log WHERE source=? AND source_id=?');
 const byEmail = db.prepare('SELECT id FROM accounts WHERE email=?');
 const byTelegram = db.prepare('SELECT id FROM accounts WHERE telegram_id=?');
-const insert = db.prepare('INSERT INTO accounts (id,telegram_id,email,login,password_hash,role,plan,next_payment_at,balance_rub) VALUES (?,?,?,?,?,?,?,?,?)');
+const insert = db.prepare('INSERT INTO accounts (id,legacy_account_id,telegram_id,email,login,password_hash,role,plan,next_payment_at,balance_rub) VALUES (?,?,?,?,?,?,?,?,?,?)');
 const log = db.prepare('INSERT INTO migration_log (source,source_id,account_id) VALUES (?,?,?)');
 const sourceName = `${kind}:${resolve(source)}`;
 const prepared = [];
@@ -46,7 +46,9 @@ if (apply) {
     for (const { key, tg, email, value } of prepared) {
       const id = randomUUID();
       const passwordHash = kind === 'site' && typeof value.password === 'string' && value.password.length >= 10 ? hashPassword(value.password) : null;
-      insert.run(id,tg,email,String(value.login || '').slice(0,80),passwordHash,'user',String(value.plan || value.tariff || 'Старт').slice(0,80),value.nextPaymentAt || null,Math.max(0,Math.trunc(Number(value.balanceRub || 0))));
+      const balance = Number(value.balanceRub || 0);
+      if (!Number.isSafeInteger(balance) || balance < 0) throw new Error(`Invalid balance for record ${key}`);
+      insert.run(id,typeof value.accountId === 'string' ? value.accountId.slice(0,80) : null,tg,email,String(value.login || '').slice(0,80),passwordHash,'user',String(value.plan || value.tariff || 'Старт').slice(0,80),value.nextPaymentAt || null,balance);
       log.run(sourceName,key,id);
       report.imported++;
     }
