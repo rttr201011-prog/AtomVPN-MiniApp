@@ -83,8 +83,8 @@ test('site import preserves balances and never grants legacy browser admin role'
     const account = store.login('old@example.com', 'strong password 123');
     assert.equal(account.balanceRub, 275);
     assert.equal(account.role, 'user');
+    assert.equal(account.plan, 'Базовый');
     assert.equal(store.login('short@example.com', '123456'), null);
     store.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
-

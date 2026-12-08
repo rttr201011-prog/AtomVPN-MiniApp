@@ -48,7 +48,10 @@ if (apply) {
       const passwordHash = kind === 'site' && typeof value.password === 'string' && value.password.length >= 10 ? hashPassword(value.password) : null;
       const balance = Number(value.balanceRub || 0);
       if (!Number.isSafeInteger(balance) || balance < 0) throw new Error(`Invalid balance for record ${key}`);
-      insert.run(id,typeof value.accountId === 'string' ? value.accountId.slice(0,80) : null,tg,email,String(value.login || '').slice(0,80),passwordHash,'user',String(value.plan || value.tariff || 'Старт').slice(0,80),value.nextPaymentAt || null,balance);
+      const plan = kind === 'site'
+        ? ({ start: 'Старт', basic: 'Базовый', max: 'Максимум' }[value.tariff] || value.plan || 'Старт')
+        : (value.plan || 'Старт');
+      insert.run(id,typeof value.accountId === 'string' ? value.accountId.slice(0,80) : null,tg,email,String(value.login || '').slice(0,80),passwordHash,'user',String(plan).slice(0,80),value.nextPaymentAt || null,balance);
       log.run(sourceName,key,id);
       report.imported++;
     }
