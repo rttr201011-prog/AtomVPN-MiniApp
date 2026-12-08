@@ -86,6 +86,12 @@ export function openStore(path) {
       db.prepare('INSERT INTO accounts (id,email,login,password_hash) VALUES (?,?,?,?)').run(id,email,login,hash);
       return publicAccount(getById.get(id));
     },
+    rename(accountId, login) {
+      login = String(login || '').trim();
+      if (login.length < 2 || login.length > 80) throw new Error('invalid_login');
+      db.prepare('UPDATE accounts SET login=? WHERE id=?').run(login,accountId);
+      return publicAccount(getById.get(accountId));
+    },
     telegramAccount(telegramId, firstName = '') {
       const idString = String(telegramId);
       if (!/^[1-9]\d{0,19}$/.test(idString)) throw new Error('invalid_telegram_id');

@@ -15,6 +15,7 @@ test('accounts and Telegram identity survive restart without storing plaintext p
     const account = store.register({ email: 'User@Example.com', login: 'user', password: 'strong password 123' });
     const token = store.createSession(account.id);
     assert.equal(store.login('user@example.com', 'strong password 123').id, account.id);
+    assert.equal(store.rename(account.id, 'new name').login, 'new name');
     assert.equal(store.login('user@example.com', 'wrong'), null);
     assert.equal(store.linkTelegram(account.id, 123456789).telegramId, '123456789');
     assert.equal(store.session(token).id, account.id);

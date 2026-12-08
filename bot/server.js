@@ -148,6 +148,12 @@ const server = createServer(async (req, res) => {
         try { return json(res, 200, { code: store.issueLinkCode(account.id), expiresIn: 600 }); }
         catch (error) { return json(res, 409, { error: error.message }); }
       }
+      if (path === '/api/profile') {
+        const account = store.session(sessionToken(req));
+        if (!account) return json(res, 401, { error: 'login_required' });
+        try { return json(res, 200, { account: store.rename(account.id, (await bodyJson(req)).login) }); }
+        catch (error) { return json(res, 400, { error: error.message }); }
+      }
       return json(res, 404, { error: 'not_found' });
     }
     if (req.method !== 'GET') return json(res, 405, { error: 'method_not_allowed' });
