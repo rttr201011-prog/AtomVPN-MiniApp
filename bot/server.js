@@ -129,7 +129,12 @@ async function telegram(method, body) {
 }
 
 async function sendAccountCard(chatId, caption, replyMarkup) {
-  const image = await readFile(resolve(publicRoot, 'account-banner.png'));
+  let image;
+  try { image = await readFile(resolve(publicRoot, 'account-banner.png')); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return telegram('sendMessage', { chat_id: chatId, text: caption, reply_markup: replyMarkup });
+  }
   const form = new FormData();
   form.set('chat_id', String(chatId));
   form.set('caption', caption);
