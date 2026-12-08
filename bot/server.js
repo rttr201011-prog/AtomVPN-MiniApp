@@ -142,6 +142,12 @@ const server = createServer(async (req, res) => {
         try { return json(res, 200, { account: store.linkTelegram(account.id, user.id) }); }
         catch (error) { return json(res, 409, { error: error.message }); }
       }
+      if (path === '/api/link-code') {
+        const account = store.session(sessionToken(req));
+        if (!account) return json(res, 401, { error: 'login_required' });
+        try { return json(res, 200, { code: store.issueLinkCode(account.id), expiresIn: 600 }); }
+        catch (error) { return json(res, 409, { error: error.message }); }
+      }
       return json(res, 404, { error: 'not_found' });
     }
     if (req.method !== 'GET') return json(res, 405, { error: 'method_not_allowed' });
@@ -314,6 +320,16 @@ async function botLoop() {
         }
 
         const command = message.text.split(/\s/)[0].split('@')[0];
+        if (command === '/link' && message.chat.type === 'private') {
+          try {
+            const code = message.text.trim().split(/\s+/)[1];
+            const linked = store.redeemLinkCode(code, message.from.id);
+            await telegram('sendMessage', { chat_id: message.chat.id, text: `Аккаунт ${linked.accountId} привязан. Данные сайта и бота теперь относятся к одному ID.` });
+          } catch {
+            await telegram('sendMessage', { chat_id: message.chat.id, text: 'Не удалось привязать аккаунт. Проверь код и срок его действия. Если аккаунт уже привязан, обратись в поддержку.' });
+          }
+          continue;
+        }
         if (['/start', '/app', '/account', '/preview'].includes(command)
             && !(command === '/start' && message.text.includes('support'))) {
           if (command === '/preview' && !admin) continue;

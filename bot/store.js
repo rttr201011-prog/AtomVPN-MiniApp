@@ -5,7 +5,7 @@ import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createHash } from
 
 const schema = [
   `CREATE TABLE IF NOT EXISTS accounts (
-    id TEXT PRIMARY KEY, legacy_account_id TEXT, telegram_id TEXT UNIQUE, email TEXT UNIQUE,
+    id TEXT PRIMARY KEY, telegram_id TEXT UNIQUE, email TEXT UNIQUE,
     login TEXT, password_hash TEXT, role TEXT NOT NULL DEFAULT 'user',
     plan TEXT NOT NULL DEFAULT 'Старт', next_payment_at TEXT,
     balance_rub INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -47,11 +47,22 @@ export function openStore(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 1) throw new Error('Database schema is newer than this server');
+  if (version > 2) throw new Error('Database schema is newer than this server');
   if (version === 0) {
     db.exec('BEGIN IMMEDIATE');
     try { schema.forEach(sql => db.exec(sql)); db.exec('PRAGMA user_version=1; COMMIT'); }
     catch (error) { db.exec('ROLLBACK'); throw error; }
+  }
+  if (version <= 1) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(`ALTER TABLE accounts ADD COLUMN legacy_account_id TEXT;
+        CREATE TABLE link_codes (
+          code_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id),
+          expires_at INTEGER NOT NULL
+        );
+        PRAGMA user_version=2; COMMIT`);
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
   }
   const getById = db.prepare('SELECT * FROM accounts WHERE id=?');
   const getByTelegram = db.prepare('SELECT * FROM accounts WHERE telegram_id=?');
@@ -96,6 +107,26 @@ export function openStore(path) {
       if (current.telegram_id && current.telegram_id !== idString) throw new Error('account_already_linked');
       db.prepare('UPDATE accounts SET telegram_id=? WHERE id=?').run(idString,accountId);
       return publicAccount(getById.get(accountId));
+    },
+    issueLinkCode(accountId) {
+      const current = getById.get(accountId);
+      if (!current || current.telegram_id) throw new Error('account_already_linked');
+      const code = randomBytes(9).toString('base64url');
+      db.prepare('DELETE FROM link_codes WHERE account_id=? OR expires_at<?').run(accountId, Date.now());
+      db.prepare('INSERT INTO link_codes (code_hash,account_id,expires_at) VALUES (?,?,?)').run(tokenHash(code),accountId,Date.now()+600000);
+      return code;
+    },
+    redeemLinkCode(code, telegramId) {
+      if (!/^[A-Za-z0-9_-]{12}$/.test(code || '')) throw new Error('invalid_link_code');
+      const row = db.prepare('SELECT account_id FROM link_codes WHERE code_hash=? AND expires_at>?').get(tokenHash(code),Date.now());
+      if (!row) throw new Error('invalid_link_code');
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const account = this.linkTelegram(row.account_id, telegramId);
+        db.prepare('DELETE FROM link_codes WHERE code_hash=?').run(tokenHash(code));
+        db.exec('COMMIT');
+        return account;
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
     },
     createSession(accountId) {
       const token = randomBytes(32).toString('base64url');

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import { openStore } from './store.js';
 
 test('accounts and Telegram identity survive restart without storing plaintext passwords', () => {
@@ -17,6 +18,10 @@ test('accounts and Telegram identity survive restart without storing plaintext p
     assert.equal(store.login('user@example.com', 'wrong'), null);
     assert.equal(store.linkTelegram(account.id, 123456789).telegramId, '123456789');
     assert.equal(store.session(token).id, account.id);
+    const code = store.issueLinkCode(store.register({ email: 'second@example.com', login: 'second', password: 'strong password 456' }).id);
+    assert.throws(() => store.redeemLinkCode(code, 123456789), /already_linked/);
+    assert.equal(store.redeemLinkCode(code, 222333444).telegramId, '222333444');
+    assert.throws(() => store.redeemLinkCode(code, 222333444), /invalid_link_code/);
     store.close();
     store = openStore(path);
     assert.equal(store.byTelegram(123456789).id, account.id);
@@ -41,6 +46,22 @@ test('legacy import is dry-run by default, idempotent and preserves source', () 
     assert.match(readFileSync(source, 'utf8'), /old-1/);
     const store = openStore(path);
     assert.equal(store.byTelegram(123456789).plan, 'Базовый');
+    store.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('schema migration keeps existing account rows', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'atomvpn-upgrade-'));
+  try {
+    const path = join(dir, 'accounts.sqlite');
+    const db = new DatabaseSync(path);
+    db.exec(`CREATE TABLE accounts (id TEXT PRIMARY KEY, telegram_id TEXT UNIQUE, email TEXT UNIQUE, login TEXT, password_hash TEXT, role TEXT NOT NULL DEFAULT 'user', plan TEXT NOT NULL DEFAULT 'Старт', next_payment_at TEXT, balance_rub INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+      INSERT INTO accounts (id,telegram_id,login) VALUES ('old-id','123456789','old');
+      PRAGMA user_version=1`);
+    db.close();
+    const store = openStore(path);
+    assert.equal(store.byTelegram(123456789).id, 'old-id');
+    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 2);
     store.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
