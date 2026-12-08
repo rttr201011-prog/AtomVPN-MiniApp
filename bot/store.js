@@ -47,7 +47,7 @@ export function openStore(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000');
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 2) throw new Error('Database schema is newer than this server');
+  if (version > 3) throw new Error('Database schema is newer than this server');
   if (version === 0) {
     db.exec('BEGIN IMMEDIATE');
     try { schema.forEach(sql => db.exec(sql)); db.exec('PRAGMA user_version=1; COMMIT'); }
@@ -63,6 +63,11 @@ export function openStore(path) {
         );
         PRAGMA user_version=2; COMMIT`);
     } catch (error) { db.exec('ROLLBACK'); throw error; }
+  }
+  if (version <= 2) {
+    db.exec('BEGIN IMMEDIATE');
+    try { db.exec('ALTER TABLE accounts ADD COLUMN merged_into TEXT REFERENCES accounts(id); PRAGMA user_version=3; COMMIT'); }
+    catch (error) { db.exec('ROLLBACK'); throw error; }
   }
   const getById = db.prepare('SELECT * FROM accounts WHERE id=?');
   const getByTelegram = db.prepare('SELECT * FROM accounts WHERE telegram_id=?');
@@ -107,11 +112,22 @@ export function openStore(path) {
       const idString = String(telegramId);
       if (!/^[1-9]\d{0,19}$/.test(idString)) throw new Error('invalid_telegram_id');
       const existing = getByTelegram.get(idString);
-      if (existing && existing.id !== accountId) throw new Error('telegram_already_linked');
       const current = getById.get(accountId);
       if (!current) throw new Error('account_not_found');
       if (current.telegram_id && current.telegram_id !== idString) throw new Error('account_already_linked');
-      db.prepare('UPDATE accounts SET telegram_id=? WHERE id=?').run(idString,accountId);
+      if (existing && existing.id !== accountId) {
+        const emptyBotAccount = !existing.email && !existing.password_hash && !existing.legacy_account_id
+          && existing.plan === 'Старт' && existing.balance_rub === 0 && !existing.next_payment_at && !existing.merged_into;
+        if (!emptyBotAccount) throw new Error('telegram_already_linked');
+        db.exec('SAVEPOINT link_transfer');
+        try {
+          db.prepare('UPDATE accounts SET telegram_id=NULL,merged_into=? WHERE id=?').run(accountId,existing.id);
+          db.prepare('UPDATE accounts SET telegram_id=? WHERE id=?').run(idString,accountId);
+          db.exec('RELEASE link_transfer');
+        } catch (error) { db.exec('ROLLBACK TO link_transfer; RELEASE link_transfer'); throw error; }
+      } else {
+        db.prepare('UPDATE accounts SET telegram_id=? WHERE id=?').run(idString,accountId);
+      }
       return publicAccount(getById.get(accountId));
     },
     issueLinkCode(accountId) {

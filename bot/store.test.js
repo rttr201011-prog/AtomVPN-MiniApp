@@ -62,7 +62,26 @@ test('schema migration keeps existing account rows', () => {
     db.close();
     const store = openStore(path);
     assert.equal(store.byTelegram(123456789).id, 'old-id');
-    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 2);
+    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 3);
+    store.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('linking transfers only an empty bot identity and retains its row', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'atomvpn-link-'));
+  try {
+    const store = openStore(join(dir, 'accounts.sqlite'));
+    const bot = store.telegramAccount(123456789, 'Bot user');
+    const site = store.register({ email: 'site@example.com', login: 'Site user', password: 'strong password 123' });
+    const code = store.issueLinkCode(site.id);
+    assert.equal(store.redeemLinkCode(code, 123456789).id, site.id);
+    assert.equal(store.byTelegram(123456789).id, site.id);
+    assert.equal(store.db.prepare('SELECT merged_into FROM accounts WHERE id=?').get(bot.id).merged_into, site.id);
+    const paid = store.telegramAccount(987654321, 'Paid');
+    store.db.prepare('UPDATE accounts SET plan=? WHERE id=?').run('Базовый', paid.id);
+    const second = store.register({ email: 'another@example.com', login: 'Another', password: 'strong password 456' });
+    assert.throws(() => store.linkTelegram(second.id, 987654321), /telegram_already_linked/);
+    assert.equal(store.byTelegram(987654321).id, paid.id);
     store.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
