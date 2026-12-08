@@ -66,3 +66,25 @@ test('schema migration keeps existing account rows', () => {
     store.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('site import preserves balances and never grants legacy browser admin role', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'atomvpn-site-import-'));
+  try {
+    const source = join(dir, 'site-export.json');
+    const path = join(dir, 'accounts.sqlite');
+    writeFileSync(source, JSON.stringify({ accounts: [
+      { email: 'Old@Example.com', login: 'old', password: 'strong password 123', role: 'admin', tariff: 'basic', balanceRub: 275 },
+      { email: 'short@example.com', login: 'short', password: '123456', role: 'user', balanceRub: 0 }
+    ] }));
+    const result = spawnSync(process.execPath, ['import-legacy.js', '--kind', 'site', '--source', source, '--db', path, '--apply'], { cwd: import.meta.dirname, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).imported, 2);
+    const store = openStore(path);
+    const account = store.login('old@example.com', 'strong password 123');
+    assert.equal(account.balanceRub, 275);
+    assert.equal(account.role, 'user');
+    assert.equal(store.login('short@example.com', '123456'), null);
+    store.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
