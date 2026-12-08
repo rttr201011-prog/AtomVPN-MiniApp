@@ -1,0 +1,35 @@
+/* Размеры для телефона и Telegram WebView. */
+body { font-size: 16px; }
+.shell { max-width: 620px; padding: 22px 18px calc(42px + env(safe-area-inset-bottom)); }
+.brand-copy strong { font-size: 18px; }
+.brand-copy span { font-size: 13px; }
+.hero { min-height: 205px; }
+.hero h1 { font-size: clamp(30px, 8vw, 40px); max-width: 250px; }
+.hero p { font-size: 15px; max-width: 210px; }
+.section-head h2 { font-size: 22px; }
+.section-caption { font-size: 14px; }
+.app-card { padding: 19px; }
+.app-card h3 { font-size: 18px; }
+.app-card p { font-size: 14px; }
+.downloads a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; padding: 10px 13px; }
+.support h2 { font-size: 18px; }
+.support p { font-size: 14px; }
+.support .button { font-size: 15px; min-height: 48px; }
+footer { font-size: 12px; }
+@media (max-width: 370px) { .orbit { right: -54px; } .hero h1 { max-width: 190px; } }
+
+.info-card { padding: 18px; }
+.info-card p { margin: 0; color: #596177; line-height: 1.5; }
+.info-card p + p { margin-top: 10px; }
+.legal-links { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 27px; font-size: 13px; }
+.legal-links a, footer a { color: #6863ad; text-decoration: underline; text-underline-offset: 3px; }
+.legal-page { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; line-height: 1.6; }
+.legal-page h1 { font-size: clamp(26px, 6vw, 36px); }
+.legal-page h2 { margin-top: 28px; }
+.legal-page p, .legal-page li { color: #454b60; }
+.legal-page .notice { padding: 14px; border-radius: 12px; background: #fff1e0; color: #704b26; }
+.legal-page nav { display: flex; flex-wrap: wrap; gap: 14px; }
+.table-wrap { overflow-x: auto; }
+.tariff-table { width: 100%; min-width: 520px; border-collapse: collapse; background: white; border-radius: 12px; }
+.tariff-table th, .tariff-table td { padding: 12px; border-bottom: 1px solid #edf0f5; text-align: left; white-space: nowrap; }
+.tariff-table thead th { color: #454b60; background: #f0effb; }

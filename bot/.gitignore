@@ -1,0 +1,8 @@
+.env
+subscriptions.json
+accounts.json
+node_modules/
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

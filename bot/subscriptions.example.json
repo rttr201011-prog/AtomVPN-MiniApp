@@ -1,0 +1,8 @@
+{
+  "123456789": {
+    "url": "https://your-panel.example/sub/unique-secret-token",
+    "expiresAt": "2027-01-01T00:00:00Z",
+    "trafficUsedBytes": 0,
+    "trafficLimitBytes": 107374182400
+  }
+}
